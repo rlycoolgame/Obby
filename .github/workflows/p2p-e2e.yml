@@ -21,7 +21,7 @@ jobs:
           const fs = require('fs');
           (async () => {
             const out = { steps: [], errors: [] };
-            const browser = await puppeteer.launch({ headless: true, protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
+            const browser = await puppeteer.launch({ headless: true, protocolTimeout: 30000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
             try {
               const A = await browser.newPage();
               const B = await browser.newPage();
@@ -36,8 +36,13 @@ jobs:
               await A.waitForSelector('#nameInput', { timeout: 20000 });
               await A.type('#nameInput', 'Host');
               out.steps.push('typed host');
-              await A.click('#createBtn');
-              out.steps.push('clicked create');
+              await A.evaluate(() => { window.__log = []; const O = window.AudioContext || window.webkitAudioContext; if (O) { window.AudioContext = function(...a) { __log.push('audio ctor'); const x = new O(...a); __log.push('audio done'); return x; }; } window.__log.push('patched'); });
+              await A.evaluate(() => { document.querySelector('#createBtn').click(); return 'dispatched'; });
+              out.steps.push('js clicked create');
+              await new Promise(r => setTimeout(r, 10000));
+              try { out.steps.push('responsive: ' + await A.evaluate(() => 1 + 1)); } catch (e) { out.steps.push('NOT responsive: ' + e.message); }
+              try { out.log = await A.evaluate(() => window.__log); } catch (e) { out.log = ['log unavailable']; }
+              try { out.aBody = (await A.evaluate(() => document.body.innerText)).slice(0, 400); } catch (e) { out.aBody = 'unavailable'; }
               await A.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 30000 });
               out.steps.push('lobby shown');
               const code = await A.$eval('#lobbyCode', el => el.textContent);
@@ -64,6 +69,7 @@ jobs:
               out.ok = false;
               out.failure = String(e && e.stack || e);
               try { out.aUrl = A.url(); out.aBody = (await A.evaluate(() => document.body.innerText)).slice(0, 500); } catch (e2) { out.aBody = 'unavailable'; }
+              try { out.log = await A.evaluate(() => window.__log); } catch (e2) { out.log = ['log unavailable']; }
             }
             fs.writeFileSync('/tmp/result.json', JSON.stringify(out, null, 2));
             await browser.close();
