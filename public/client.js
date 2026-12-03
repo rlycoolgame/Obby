@@ -4,6 +4,8 @@ import { World } from './world.js';
 import { Ragdoll, Confetti } from './ragdoll.js';
 import { Audio } from './audio.js';
 import { clamp, damp, lerpAngle, makeTextSprite } from './util.js';
+import { createGameServer } from '../shared/game-server.js';
+import { localPair, PeerSocket } from './transport.js';
 
 const $ = (id) => document.getElementById(id);
 const audio = new Audio();
@@ -179,33 +181,92 @@ function removeAvatar(id) {
 }
 
 // --- Networking ---
-function connect() {
-  if (ws && (ws.readyState === 0 || ws.readyState === 1)) {
-    if (ws.readyState === 1) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      ws.addEventListener('open', resolve, { once: true });
-      ws.addEventListener('error', reject, { once: true });
-    });
-  }
-  const params = new URLSearchParams(location.search);
-  const isGitHubPages = location.hostname.endsWith('github.io');
-  const serverHost = params.get('server') ||
-    (isGitHubPages ? '3300-ic987j84lm56tepon6uc1.e2b.app' : location.host);
-  const secure = location.protocol === 'https:' || serverHost.endsWith('.e2b.app');
-  const proto = secure ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${serverHost}`);
+// Solo runs the authoritative server in this tab. Multiplayer is peer-hosted:
+// the host's tab runs the server and guests connect with PeerJS. No backend
+// required, so the published GitHub Pages site is fully playable.
+let localGame = null;
+let hostPeer = null;
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function randomCode() {
+  return Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+}
+
+function bindSocket(socket) {
+  ws = socket;
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     handleMessage(msg);
   };
   ws.onclose = () => {
-    if (inGame) toast('Disconnected from server. Refresh to rejoin the chaos.');
+    if (inGame) toast('Disconnected from the room. Refresh to rejoin the chaos.');
   };
+}
+
+function openPeer(id) {
   return new Promise((resolve, reject) => {
-    ws.addEventListener('open', resolve, { once: true });
-    ws.addEventListener('error', () => reject(new Error('Could not connect')), { once: true });
+    const peer = id ? new window.Peer(id) : new window.Peer();
+    let opened = false;
+    peer.on('open', () => { opened = true; resolve(peer); });
+    peer.on('error', (err) => {
+      if (!opened) reject(err);
+      else if (err.type !== 'peer-unavailable') toast(`Peer trouble: ${err.type}`);
+    });
   });
+}
+
+async function openHostPeer() {
+  for (let i = 0; i < 8; i++) {
+    const code = randomCode();
+    try {
+      const peer = await openPeer(`obby-${code}`);
+      return { peer, code };
+    } catch (err) {
+      if (err.type !== 'unavailable-id') throw err;
+    }
+  }
+  throw new Error('Could not allocate a room code');
+}
+
+async function connect(mode, code) {
+  if (ws && ws.readyState === 1) return code;
+
+  if (mode === 'solo') {
+    localGame = createGameServer();
+    const [serverSide, clientSide] = localPair();
+    localGame.handleConnection(serverSide);
+    bindSocket(clientSide);
+    return null;
+  }
+
+  if (mode === 'create') {
+    const hosted = await openHostPeer();
+    hostPeer = hosted.peer;
+    localGame = createGameServer();
+    const [serverSide, clientSide] = localPair();
+    localGame.handleConnection(serverSide);
+    bindSocket(clientSide);
+    hostPeer.on('connection', (conn) => {
+      localGame.handleConnection(new PeerSocket(conn));
+    });
+    return hosted.code;
+  }
+
+  if (mode === 'join') {
+    hostPeer = await openPeer(null);
+    const conn = await new Promise((resolve, reject) => {
+      const c = hostPeer.connect(`obby-${code}`, { reliable: true });
+      const timer = setTimeout(() => reject(new Error('Connection timed out')), 9000);
+      c.on('open', () => { clearTimeout(timer); resolve(c); });
+      c.on('error', (err) => { clearTimeout(timer); reject(err); });
+      hostPeer.on('error', (err) => { clearTimeout(timer); reject(err); });
+    });
+    bindSocket(new PeerSocket(conn));
+    return code;
+  }
+
+  throw new Error('Unknown mode');
 }
 
 function send(msg) {
@@ -928,25 +989,31 @@ function updateHUD() {
 $('soloBtn').addEventListener('click', async () => {
   audio.ensure(); audio.play('click');
   try {
-    await connect();
+    await connect('solo');
     send({ type: 'join', name: $('nameInput').value || 'Solo Obbyist', mode: 'solo' });
-  } catch { toast('Server unreachable. Is node running?'); }
+  } catch (err) {
+    toast(`Could not start solo: ${err.message || err}`);
+  }
 });
 $('createBtn').addEventListener('click', async () => {
   audio.ensure(); audio.play('click');
   try {
-    await connect();
-    send({ type: 'join', name: $('nameInput').value || 'Hostlympics', mode: 'create' });
-  } catch { toast('Server unreachable. Is node running?'); }
+    const code = await connect('create');
+    send({ type: 'join', name: $('nameInput').value || 'Hostlympics', mode: 'create', code });
+  } catch (err) {
+    toast(`Could not create party: ${err.message || err.type || err}`);
+  }
 });
 $('joinBtn').addEventListener('click', async () => {
   audio.ensure(); audio.play('click');
   const code = $('codeInput').value.toUpperCase().trim();
   if (code.length !== 4) { toast('Room codes are 4 characters. You knew that.'); return; }
   try {
-    await connect();
+    await connect('join', code);
     send({ type: 'join', name: $('nameInput').value || 'Obbyist', mode: 'join', code });
-  } catch { toast('Server unreachable.'); }
+  } catch (err) {
+    toast(`Could not join ${code}: room not found or peer network blocked.`);
+  }
 });
 $('startBtn').addEventListener('click', () => { audio.play('click'); send({ type: 'start' }); });
 $('againBtn').addEventListener('click', () => { audio.play('click'); send({ type: 'again' }); });

@@ -2,7 +2,7 @@
 
 A test-game obby for **1–4 players**. Solo mode for lone wolves, 2–4 player party rooms for friendship, betrayal, and Gary.
 
-Built with Three.js + a Node WebSocket server. No assets, no build step, all ragdolls are locally sourced.
+Built with Three.js + a shared authoritative game core that runs in Node or directly in the browser. No assets, no build step, all ragdolls are locally sourced.
 
 ## Run it
 
@@ -62,7 +62,9 @@ Every 45 seconds a random player becomes **💀 Grim**, holding the power betwee
 
 ## Architecture
 
-- `server.js` – Express static server + authoritative WebSocket room/game logic (20 Hz snapshots, triggers, gates, powers, respawns).
+- `shared/game-server.js` – authoritative room/game logic (20 Hz snapshots, triggers, gates, powers, respawns). Runs in Node and in the browser.
+- `server.js` – optional Express + WebSocket host for local/Node play and protocol tests.
+- `public/transport.js` – in-memory local sockets and PeerJS adapters.
 - `shared/course.js` – one course definition used by server triggers and client rendering/collision.
 - `public/client.js` – input, third-person camera, platforming physics, networking, HUD.
 - `public/world.js` – Three.js scene, doors, plates, sweepers, moving platforms, ghost bridge.
@@ -71,9 +73,9 @@ Every 45 seconds a random player becomes **💀 Grim**, holding the power betwee
 - `test/protocol.test.js` – simulated multiplayer clients.
 ## Publishing / playing from a link
 
-The static client can be hosted on GitHub Pages (the repo root redirects to `public/`). It connects back to the live game server:
+The static client is fully self-contained and can be hosted on GitHub Pages (the repo root redirects to `public/`):
 
-- On GitHub Pages it defaults to the current Arena sandbox server.
-- Override with `?server=host:port` if the server moves.
+- **Solo** runs the authoritative game server inside the tab. It works offline after the page loads.
+- **Multiplayer** is peer-hosted: the host's tab runs the room, and guests connect over PeerJS/WebRTC. The host tab must stay open. No backend server is required.
 
-The Node server must be running for solo or multiplayer, because rooms, gates, and Grim powers are server-authoritative. The GitHub Pages link is the easy-to-type address; the sandbox preview URL works too while the server is up.
+The Node server is optional (`npm start`) and runs the exact same game logic for local hosting and protocol tests.
