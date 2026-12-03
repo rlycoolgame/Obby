@@ -21,7 +21,7 @@ jobs:
           const fs = require('fs');
           (async () => {
             const out = { steps: [], errors: [] };
-            const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'] });
+            const browser = await puppeteer.launch({ headless: true, protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader'] });
             try {
               const A = await browser.newPage();
               const B = await browser.newPage();
@@ -30,9 +30,16 @@ jobs:
               const url = 'https://rlycoolgame.github.io/Obby/';
               await A.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
               await B.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
-              out.steps.push('loaded pages');
-              await A.type('#nameInput', 'Host'); await A.click('#createBtn');
-              await A.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 20000 });
+              out.steps.push('loaded pages: ' + await A.title() + ' @ ' + A.url());
+              A.on('console', m => { if (m.type() === 'error') out.errors.push('A console: ' + m.text()); });
+              B.on('console', m => { if (m.type() === 'error') out.errors.push('B console: ' + m.text()); });
+              await A.waitForSelector('#nameInput', { timeout: 20000 });
+              await A.type('#nameInput', 'Host');
+              out.steps.push('typed host');
+              await A.click('#createBtn');
+              out.steps.push('clicked create');
+              await A.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 30000 });
+              out.steps.push('lobby shown');
               const code = await A.$eval('#lobbyCode', el => el.textContent);
               out.steps.push('host room ' + code);
               await B.type('#nameInput', 'Guest'); await B.type('#codeInput', code); await B.click('#joinBtn');
@@ -56,6 +63,7 @@ jobs:
             } catch (e) {
               out.ok = false;
               out.failure = String(e && e.stack || e);
+              try { out.aUrl = A.url(); out.aBody = (await A.evaluate(() => document.body.innerText)).slice(0, 500); } catch (e2) { out.aBody = 'unavailable'; }
             }
             fs.writeFileSync('/tmp/result.json', JSON.stringify(out, null, 2));
             await browser.close();
