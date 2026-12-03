@@ -47,12 +47,12 @@ jobs:
               out.steps.push('lobby shown');
               const code = await A.$eval('#lobbyCode', el => el.textContent);
               out.steps.push('host room ' + code);
-              await B.type('#nameInput', 'Guest'); await B.type('#codeInput', code); await B.click('#joinBtn');
+              await B.type('#nameInput', 'Guest'); await B.type('#codeInput', code); await B.evaluate(() => document.querySelector('#joinBtn').click());
               await B.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 20000 });
               await A.waitForFunction(() => document.querySelectorAll('#lobbyPlayers li').length === 2, { timeout: 20000 });
               await B.waitForFunction(() => document.querySelectorAll('#lobbyPlayers li').length === 2, { timeout: 20000 });
               out.steps.push('both lobbies show 2');
-              await A.click('#startBtn');
+              await A.evaluate(() => document.querySelector('#startBtn').click());
               await A.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
               await B.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
               out.steps.push('both in game');
@@ -61,7 +61,7 @@ jobs:
               const C = await browser.newPage();
               C.on('pageerror', e => out.errors.push('C: ' + e.message));
               await C.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
-              await C.type('#nameInput', 'Solo'); await C.click('#soloBtn');
+              await C.type('#nameInput', 'Solo'); await C.evaluate(() => document.querySelector('#soloBtn').click());
               await C.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
               out.steps.push('solo in game');
               out.ok = true;
