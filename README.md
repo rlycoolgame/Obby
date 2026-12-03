@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-Open **http://localhost:3000**. To play multiplayer, open 2–4 browser tabs (or share the URL on your network), create a party, share the 4-letter code, and press Start.
+Open **http://localhost:3300**. To play multiplayer, open 2–4 browser tabs (or share the URL on your network), create a party, share the 4-letter code, and press Start.
 
 ## Test it
 
