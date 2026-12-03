@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Obby? More like… OH NO.</title>
   <link rel="stylesheet" href="/style.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.js"
+        "three": "./vendor/three.module.js"
       }
     }
   </script>
@@ -17,6 +17,7 @@
   <div id="vignette"></div>
 
   <button id="muteBtn" title="Mute (M)">🔊</button>
+  <button id="fullBtn" title="Fullscreen">⛶</button>
 
   <section id="menu" class="panel">
     <h1>OBBY?<br /><span>MORE LIKE… OH NO.</span></h1>
@@ -69,6 +70,23 @@
       <div id="deathTitle">WASTED-ish</div>
       <div id="deathReason"></div>
       <div id="respawnIn"></div>
+    </div>
+  </div>
+
+  <div id="touchControls">
+    <div id="lookZone"></div>
+    <div id="stickZone">
+      <div id="stickBase"><div id="stickKnob"></div></div>
+    </div>
+    <div id="touchButtons">
+      <div id="grimTouch" class="hidden">
+        <button data-power="smite">💀 SMITE</button>
+        <button data-power="revive">✨ REVIVE</button>
+        <button data-power="phase">👻 BRIDGE</button>
+      </div>
+      <button id="sprintBtn" class="small">SPRINT: OFF</button>
+      <button id="ragdollBtn" class="small">RAGDOLL</button>
+      <button id="jumpBtn">JUMP</button>
     </div>
   </div>
 

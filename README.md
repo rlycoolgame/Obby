@@ -41,6 +41,14 @@ The protocol test boots the server and connects simulated players to verify:
 | R | Ragdoll on demand (for science) |
 | M | Mute |
 
+### iPad / touch
+
+- Left virtual joystick to move, drag the right side of the screen to orbit the camera.
+- Big **JUMP**, **SPRINT** toggle, and **RAGDOLL** buttons.
+- Grim powers appear as touch buttons when you hold the power.
+- Fullscreen button (⛶) and safe-area-aware layout for notched iPads.
+- Works in landscape or portrait; landscape is recommended for maximum obby dignity.
+
 ## The course
 
 1. **Hoppy Bois** – gentle jumps.
@@ -61,3 +69,11 @@ Every 45 seconds a random player becomes **💀 Grim**, holding the power betwee
 - `public/ragdoll.js` – verlet ragdolls + confetti.
 - `public/audio.js` – WebAudio bleeps and boings.
 - `test/protocol.test.js` – simulated multiplayer clients.
+## Publishing / playing from a link
+
+The static client can be hosted on GitHub Pages (the repo root redirects to `public/`). It connects back to the live game server:
+
+- On GitHub Pages it defaults to the current Arena sandbox server.
+- Override with `?server=host:port` if the server moves.
+
+The Node server must be running for solo or multiplayer, because rooms, gates, and Grim powers are server-authoritative. The GitHub Pages link is the easy-to-type address; the sandbox preview URL works too while the server is up.

@@ -61,6 +61,10 @@ const avatars = new Map(); // id -> avatar
 const ragdolls = new Map(); // id -> Ragdoll
 const confetti = [];
 const keys = new Set();
+const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+if (isTouch) document.body.classList.add('touch');
+const touchInput = { x: 0, y: 0 };
+let sprintTouch = false;
 let camYaw = 0;
 let camPitch = 0.34;
 let camDist = 7;
@@ -183,8 +187,13 @@ function connect() {
       ws.addEventListener('error', reject, { once: true });
     });
   }
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}`);
+  const params = new URLSearchParams(location.search);
+  const isGitHubPages = location.hostname.endsWith('github.io');
+  const serverHost = params.get('server') ||
+    (isGitHubPages ? '3300-ic987j84lm56tepon6uc1.e2b.app' : location.host);
+  const secure = location.protocol === 'https:' || serverHost.endsWith('.e2b.app');
+  const proto = secure ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${serverHost}`);
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
@@ -440,6 +449,7 @@ function showLobby(msg) {
   $('lobby').classList.remove('hidden');
   $('hud').classList.add('hidden');
   inGame = false;
+  document.body.classList.remove('playing');
   roomCode = msg.code;
   isHost = msg.hostId === myId;
   $('lobbyCode').textContent = msg.code;
@@ -471,6 +481,7 @@ function onStart(msg) {
   $('podium').classList.add('hidden');
   $('hud').classList.remove('hidden');
   inGame = true;
+  document.body.classList.add('playing');
   podiumShown = false;
   mode = msg.mode;
   startTimeLocal = performance.now();
@@ -525,6 +536,7 @@ function updateGrimBar() {
   } else {
     bar.classList.add('hidden');
   }
+  $('grimTouch').classList.toggle('hidden', !local.grim);
 }
 
 function updatePlayerList(players) {
@@ -541,6 +553,7 @@ function updatePlayerList(players) {
 
 function showPodium(standings) {
   podiumShown = true;
+  document.body.classList.remove('playing');
   $('podium').classList.remove('hidden');
   const tbody = $('podiumTable');
   tbody.innerHTML = '';
@@ -587,6 +600,96 @@ document.addEventListener('mousemove', (e) => {
 renderer.domElement.addEventListener('wheel', (e) => {
   camDist = clamp(camDist + e.deltaY * 0.01, 4, 11);
 }, { passive: true });
+
+// --- Touch controls (iPad / tablets) ---
+if (isTouch) {
+  const stickZone = $('stickZone');
+  const stickBase = $('stickBase');
+  const knob = $('stickKnob');
+  let stickId = null;
+
+  const moveStick = (e) => {
+    const rect = stickBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const max = rect.width * 0.38;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    touchInput.x = dx / max;
+    touchInput.y = dy / max;
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  };
+  const releaseStick = (e) => {
+    if (e.pointerId !== stickId) return;
+    stickId = null;
+    touchInput.x = 0;
+    touchInput.y = 0;
+    knob.style.transform = 'translate(-50%, -50%)';
+  };
+  stickZone.addEventListener('pointerdown', (e) => {
+    if (stickId !== null) return;
+    stickId = e.pointerId;
+    stickZone.setPointerCapture(e.pointerId);
+    moveStick(e);
+    e.preventDefault();
+  });
+  stickZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stickId) moveStick(e);
+  });
+  stickZone.addEventListener('pointerup', releaseStick);
+  stickZone.addEventListener('pointercancel', releaseStick);
+
+  const lookZone = $('lookZone');
+  let lookId = null;
+  let lookX = 0;
+  let lookY = 0;
+  lookZone.addEventListener('pointerdown', (e) => {
+    if (lookId !== null) return;
+    lookId = e.pointerId;
+    lookX = e.clientX;
+    lookY = e.clientY;
+    lookZone.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  lookZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== lookId) return;
+    camYaw -= (e.clientX - lookX) * 0.005;
+    camPitch = clamp(camPitch + (e.clientY - lookY) * 0.004, -0.05, 1.15);
+    lookX = e.clientX;
+    lookY = e.clientY;
+  });
+  const releaseLook = (e) => { if (e.pointerId === lookId) lookId = null; };
+  lookZone.addEventListener('pointerup', releaseLook);
+  lookZone.addEventListener('pointercancel', releaseLook);
+
+  const bindHold = (id, fn) => {
+    $(id).addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      audio.ensure();
+      fn();
+    });
+  };
+  bindHold('jumpBtn', () => { local.jumpBuffer = 0.14; });
+  bindHold('ragdollBtn', () => send({ type: 'power', power: 'self' }));
+  bindHold('sprintBtn', () => {
+    sprintTouch = !sprintTouch;
+    $('sprintBtn').textContent = `SPRINT: ${sprintTouch ? 'ON' : 'OFF'}`;
+    $('sprintBtn').style.background = sprintTouch ? '#90e0a0' : '#fff';
+  });
+  for (const btn of document.querySelectorAll('#grimTouch button')) {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      send({ type: 'power', power: btn.dataset.power });
+    });
+  }
+}
+
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('pointerdown', () => audio.ensure(), { once: true });
 
 // --- Physics ---
 const R = PHYS.radius;
@@ -644,8 +747,12 @@ function physics(dt, t) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) wish.sub(forward);
   if (keys.has('KeyD') || keys.has('ArrowRight')) wish.add(right);
   if (keys.has('KeyA') || keys.has('ArrowLeft')) wish.sub(right);
-  if (wish.lengthSq() > 0) wish.normalize();
-  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? PHYS.sprintSpeed : PHYS.walkSpeed;
+  if (isTouch) {
+    wish.addScaledVector(forward, -touchInput.y);
+    wish.addScaledVector(right, touchInput.x);
+  }
+  if (wish.lengthSq() > 1) wish.normalize();
+  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') || sprintTouch) ? PHYS.sprintSpeed : PHYS.walkSpeed;
   const control = local.grounded ? 14 : 4.5;
   local.vel.x = damp(local.vel.x, wish.x * speed, control, dt);
   local.vel.z = damp(local.vel.z, wish.z * speed, control, dt);
@@ -849,6 +956,19 @@ $('muteBtn').addEventListener('click', () => {
   audio.muted = !audio.muted;
   $('muteBtn').textContent = audio.muted ? '🔇' : '🔊';
 });
+$('fullBtn').addEventListener('click', async () => {
+  audio.ensure();
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      await (document.exitFullscreen?.() || document.webkitExitFullscreen?.());
+    } else {
+      const el = document.documentElement;
+      await (el.requestFullscreen?.() || el.webkitRequestFullscreen?.());
+    }
+  } catch {
+    toast('Fullscreen is shy on this browser. Rotate to landscape and vibe.');
+  }
+});
 $('nameInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') $('soloBtn').click();
 });
@@ -902,9 +1022,10 @@ function animate() {
 
 // Debug handle for automated playtests (harmless in production).
 window.__obby = {
-  local, gates, avatars, world, camera, keys,
+  local, gates, avatars, world, camera, keys, touchInput,
   get camYaw() { return camYaw; },
   get camPitch() { return camPitch; },
+  get sprintTouch() { return sprintTouch; },
 };
 
 // Initial camera for menu backdrop
