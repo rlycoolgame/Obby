@@ -1,23 +1,32 @@
 name: check-preview
 on:
   workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: HTTP check
+      - name: HTTP + WS check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "--- HTTP ---"
-          curl -sS -D - -m 20 https://3300-ic987j84lm56tepon6uc1.e2b.app/ -o /tmp/out || echo "curl exit $?"
-          head -c 400 /tmp/out || true
-          echo
-          echo "--- WS check ---"
-          npm install ws --silent --no-audit --no-fund >/dev/null 2>&1
-          node -e "
-          const WebSocket = require('ws');
-          const ws = new WebSocket('wss://3300-ic987j84lm56tepon6uc1.e2b.app');
-          const t = setTimeout(() => { console.log('WS timeout'); process.exit(0); }, 12000);
-          ws.on('open', () => { console.log('WS OPEN'); ws.send(JSON.stringify({type:'join',name:'GH',mode:'solo'})); });
-          ws.on('message', (d) => { const m = JSON.parse(d); console.log('WS MSG', m.type); if (m.type === 'start') { clearTimeout(t); ws.close(); process.exit(0); } });
-          ws.on('error', (e) => { console.log('WS ERROR', e.message); clearTimeout(t); process.exit(0); });
-          "
+          {
+            echo "--- HTTP ---"
+            curl -sS -D - -m 20 https://3300-ic987j84lm56tepon6uc1.e2b.app/ -o /tmp/out || echo "curl exit $?"
+            head -c 400 /tmp/out || true
+            echo
+            echo "--- WS ---"
+            npm install ws --silent --no-audit --no-fund >/dev/null 2>&1
+            node -e "
+            const WebSocket = require('ws');
+            const ws = new WebSocket('wss://3300-ic987j84lm56tepon6uc1.e2b.app');
+            const t = setTimeout(() => { console.log('WS timeout'); process.exit(0); }, 12000);
+            ws.on('open', () => { console.log('WS OPEN'); ws.send(JSON.stringify({type:'join',name:'GH',mode:'solo'})); });
+            ws.on('message', (d) => { const m = JSON.parse(d); console.log('WS MSG', m.type); if (m.type === 'start') { clearTimeout(t); ws.close(); process.exit(0); } });
+            ws.on('error', (e) => { console.log('WS ERROR', e.message); clearTimeout(t); process.exit(0); });
+            "
+          } > /tmp/result.txt 2>&1
+          cat /tmp/result.txt
+          gh issue create -R ${{ github.repository }} --title "preview-check result" --body-file /tmp/result.txt
