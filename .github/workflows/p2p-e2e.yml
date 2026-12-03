@@ -61,7 +61,7 @@ jobs:
             await browser.close();
           })();
           JS
-          node /tmp/e2e.cjs > /tmp/e2e.log 2>&1; echo "node exit: $?" >> /tmp/e2e.log
+          NODE_PATH=$GITHUB_WORKSPACE/node_modules node /tmp/e2e.cjs > /tmp/e2e.log 2>&1; echo "node exit: $?" >> /tmp/e2e.log
       - name: Post result
         if: always()
         env:
