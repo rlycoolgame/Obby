@@ -61,11 +61,15 @@ jobs:
             await browser.close();
           })();
           JS
-          node /tmp/e2e.cjs
+          node /tmp/e2e.cjs > /tmp/e2e.log 2>&1; echo "node exit: $?" >> /tmp/e2e.log
       - name: Post result
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f /tmp/result.json ]; then BODY=$(cat /tmp/result.json); else BODY='{"ok":false,"failure":"no result file"}'; fi
+          if [ -f /tmp/e2e.log ]; then BODY="$BODY"$'
+
+LOG:
+'"$(tail -c 4000 /tmp/e2e.log)"; fi
           gh issue create -R ${{ github.repository }} --title "p2p-e2e result" --body "$BODY"
