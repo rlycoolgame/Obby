@@ -1,0 +1,27 @@
+{
+  "name": "obby-oh-no",
+  "version": "1.0.0",
+  "description": "A multiplayer obby with teamwork, ragdolls, and the power between life and death",
+  "main": "server.js",
+  "scripts": {
+    "test": "node test/protocol.test.js",
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rlycoolgame/Obby.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/rlycoolgame/Obby/issues"
+  },
+  "homepage": "https://github.com/rlycoolgame/Obby#readme",
+  "type": "module",
+  "dependencies": {
+    "express": "^4.22.3",
+    "three": "^0.160.0",
+    "ws": "^8.23.1"
+  }
+}
