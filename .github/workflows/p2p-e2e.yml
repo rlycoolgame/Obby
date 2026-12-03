@@ -1,0 +1,71 @@
+name: p2p-e2e
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Puppeteer
+        run: npm install puppeteer --silent --no-audit --no-fund
+      - name: Two-browser test
+        run: |
+          cat > /tmp/e2e.cjs <<'JS'
+          const puppeteer = require('puppeteer');
+          const fs = require('fs');
+          (async () => {
+            const out = { steps: [], errors: [] };
+            const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'] });
+            try {
+              const A = await browser.newPage();
+              const B = await browser.newPage();
+              A.on('pageerror', e => out.errors.push('A: ' + e.message));
+              B.on('pageerror', e => out.errors.push('B: ' + e.message));
+              const url = 'https://rlycoolgame.github.io/Obby/';
+              await A.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
+              await B.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
+              out.steps.push('loaded pages');
+              await A.type('#nameInput', 'Host'); await A.click('#createBtn');
+              await A.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 20000 });
+              const code = await A.$eval('#lobbyCode', el => el.textContent);
+              out.steps.push('host room ' + code);
+              await B.type('#nameInput', 'Guest'); await B.type('#codeInput', code); await B.click('#joinBtn');
+              await B.waitForFunction(() => !document.getElementById('lobby').classList.contains('hidden'), { timeout: 20000 });
+              await A.waitForFunction(() => document.querySelectorAll('#lobbyPlayers li').length === 2, { timeout: 20000 });
+              await B.waitForFunction(() => document.querySelectorAll('#lobbyPlayers li').length === 2, { timeout: 20000 });
+              out.steps.push('both lobbies show 2');
+              await A.click('#startBtn');
+              await A.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
+              await B.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
+              out.steps.push('both in game');
+              out.aPlayers = await A.$eval('#playerList', el => el.children.length);
+              out.bPlayers = await B.$eval('#playerList', el => el.children.length);
+              const C = await browser.newPage();
+              C.on('pageerror', e => out.errors.push('C: ' + e.message));
+              await C.goto(url, { waitUntil: 'networkidle0', timeout: 60000 });
+              await C.type('#nameInput', 'Solo'); await C.click('#soloBtn');
+              await C.waitForFunction(() => !document.getElementById('hud').classList.contains('hidden'), { timeout: 20000 });
+              out.steps.push('solo in game');
+              out.ok = true;
+            } catch (e) {
+              out.ok = false;
+              out.failure = String(e && e.stack || e);
+            }
+            fs.writeFileSync('/tmp/result.json', JSON.stringify(out, null, 2));
+            await browser.close();
+          })();
+          JS
+          node /tmp/e2e.cjs
+      - name: Post result
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f /tmp/result.json ]; then BODY=$(cat /tmp/result.json); else BODY='{"ok":false,"failure":"no result file"}'; fi
+          gh issue create -R ${{ github.repository }} --title "p2p-e2e result" --body "$BODY"
