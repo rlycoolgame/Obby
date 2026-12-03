@@ -18,7 +18,7 @@ app.get('/vendor/three.module.js', (_req, res) => {
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server });
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3300;
 
 const rooms = new Map();
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
