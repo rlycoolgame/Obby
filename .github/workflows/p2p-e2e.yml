@@ -67,9 +67,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f /tmp/result.json ]; then BODY=$(cat /tmp/result.json); else BODY='{"ok":false,"failure":"no result file"}'; fi
-          if [ -f /tmp/e2e.log ]; then BODY="$BODY"$'
+          if [ -f /tmp/result.json ]; then
+            BODY=$(cat /tmp/result.json)
+          else
+            BODY='{"ok":false,"failure":"no result file"}'
+          fi
+          if [ -f /tmp/e2e.log ]; then
+            BODY="$BODY
 
-LOG:
-'"$(tail -c 4000 /tmp/e2e.log)"; fi
+          LOG:
+          $(tail -c 4000 /tmp/e2e.log)"
+          fi
           gh issue create -R ${{ github.repository }} --title "p2p-e2e result" --body "$BODY"
