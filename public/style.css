@@ -295,3 +295,158 @@ td:first-child { font-weight: bold; }
   #playerList { min-width: 0; font-size: 11px; }
   #feed { font-size: 13px; }
 }
+/* ---------- Touch / iPad ---------- */
+html, body {
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input { -webkit-user-select: text; user-select: text; }
+canvas { touch-action: none; }
+
+#fullBtn {
+  position: fixed;
+  z-index: 10;
+  right: 14px;
+  bottom: 70px;
+  padding: 8px 12px;
+  border-radius: 50%;
+  font-size: 18px;
+}
+
+#touchControls {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  display: none;
+}
+body.touch.playing #touchControls { display: block; }
+
+#lookZone {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 60%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#stickZone {
+  position: absolute;
+  left: calc(18px + env(safe-area-inset-left));
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: 150px;
+  height: 150px;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 2;
+}
+#stickBase {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 120px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(32, 26, 46, 0.35);
+  border: 3px solid rgba(255, 255, 255, 0.65);
+}
+#stickKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(255, 210, 93, 0.95);
+  border: 3px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(32, 26, 46, 0.6);
+}
+
+#touchButtons {
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 3;
+}
+#touchButtons button {
+  pointer-events: auto;
+  touch-action: none;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 17px;
+  background: var(--yellow);
+}
+#touchButtons button.small {
+  width: 74px;
+  height: 74px;
+  font-size: 11px;
+  background: #fff;
+}
+#touchButtons button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+#grimTouch {
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+#grimTouch button {
+  width: auto;
+  height: 48px;
+  border-radius: 14px;
+  padding: 0 12px;
+  font-size: 12px;
+  background: #e6b3ff;
+}
+
+body.touch.playing #hint {
+  bottom: calc(185px + env(safe-area-inset-bottom));
+  font-size: 12px;
+  max-width: 70vw;
+}
+body.touch.playing #grimBar {
+  bottom: calc(230px + env(safe-area-inset-bottom));
+  font-size: 12px;
+  max-width: 80vw;
+}
+body.touch.playing #hudStage { font-size: 13px; }
+body.touch.playing #playerList { font-size: 11px; max-width: 42vw; }
+body.touch.playing #feed { font-size: 13px; top: 84px; }
+body.touch.playing #deathTitle { font-size: 42px; }
+body.touch.playing #deathReason { font-size: 16px; }
+
+@media (max-width: 720px) {
+  .panel { padding: 22px 20px; }
+  .row { flex-wrap: wrap; }
+  #codeInput { max-width: none; flex: 1; }
+  #lobbyCode { font-size: 40px; }
+}
+
+/* Keep utility buttons clear of touch controls on tablets */
+body.touch #muteBtn {
+  top: calc(14px + env(safe-area-inset-top));
+  bottom: auto;
+  right: calc(14px + env(safe-area-inset-right));
+}
+body.touch #fullBtn {
+  top: calc(66px + env(safe-area-inset-top));
+  bottom: auto;
+  right: calc(14px + env(safe-area-inset-right));
+}
+body.touch.playing #playerList { margin-top: 104px; }
+body.touch #toast { bottom: calc(270px + env(safe-area-inset-bottom)); }
