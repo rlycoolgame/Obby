@@ -2,20 +2,140 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💀</text></svg>" />
-  <meta http-equiv="refresh" content="0; url=public/" />
-  <title>obby</title>
-  <style>
-    body { font-family: "Comic Sans MS", sans-serif; background: #87ceeb; color: #201a2e; text-align: center; padding-top: 20vh; }
-    a { color: #ff5d8f; font-size: 24px; font-weight: bold; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#87ceeb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Deathrun" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" href="./icons/icon-192.png" />
+  <title>Deathrun</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <p>Loading the obby…</p>
-  <p><a href="public/">Tap here if nothing happens</a></p>
-  <script>
-    location.replace('public/' + location.search);
-  </script>
+  <canvas id="gameCanvas"></canvas>
+  <div id="vignette"></div>
+  <button id="muteBtn" class="iconBtn" title="Sound (M)">🔊</button>
+  <button id="fullBtn" class="iconBtn" title="Fullscreen">⛶</button>
+
+  <section id="menu" class="screen panel">
+    <h1>DEATHRUN</h1>
+    <p class="tag">A toy-box-in-the-sky trap course.<br />One Trapper. Everybody else runs.</p>
+    <label class="field"><span>Your name</span><input id="nameInput" maxlength="16" autocomplete="nickname" autocapitalize="words" autocorrect="off" placeholder="e.g. Gary" /></label>
+    <div class="menuGrid">
+      <button id="playBtn" class="primary">▶ Play</button>
+      <button id="hostBtn">🎉 Host</button>
+      <button id="joinBtn">🔑 Join by Code</button>
+      <button id="customizeBtn">🎨 Customize</button>
+    </div>
+    <div class="row">
+      <button id="settingsBtn" class="ghost">Settings</button>
+      <span id="colorChip" class="chip" title="Your runner color"></span>
+    </div>
+    <p id="connectionBadge" class="tiny"></p>
+    <p id="ipadTip" class="tiny hidden">On iPad: Share → Add to Home Screen for fullscreen play.</p>
+  </section>
+
+  <section id="playScreen" class="screen panel wide hidden">
+    <h2>Public servers</h2>
+    <div id="roomList" class="roomList"><p class="tiny">Looking for rooms…</p></div>
+    <div class="row">
+      <button id="refreshRooms">↻ Refresh</button>
+      <button id="playBack" class="ghost">Back</button>
+    </div>
+  </section>
+
+  <section id="hostScreen" class="screen panel hidden">
+    <h2>Host a game</h2>
+    <label class="field"><span>Room name</span><input id="roomName" maxlength="24" autocapitalize="words" autocorrect="off" value="Gary's Trap House" /></label>
+    <div class="twoCol">
+      <label class="field"><span>Max players</span><select id="maxPlayers"><option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></label>
+      <label class="field"><span>Rounds</span><input id="roundCount" type="number" min="1" max="10" value="5" inputmode="numeric" /></label>
+    </div>
+    <label class="field"><span>Map</span><select id="mapSelect"></select></label>
+    <label class="check"><input id="privateRoom" type="checkbox" /> Private room (join by code only)</label>
+    <button id="createRoomBtn" class="primary big">Create room</button>
+    <button id="hostBack" class="ghost">Back</button>
+  </section>
+
+  <section id="joinScreen" class="screen panel hidden">
+    <h2>Join by code</h2>
+    <p class="tag">Ask the host for the five-letter code.</p>
+    <input id="codeInput" maxlength="5" placeholder="CODE" autocapitalize="characters" autocorrect="off" autocomplete="off" inputmode="text" />
+    <button id="joinRoomBtn" class="primary big">Join room</button>
+    <button id="joinBack" class="ghost">Back</button>
+  </section>
+
+  <section id="customizeScreen" class="screen panel hidden">
+    <h2>Customize your runner</h2>
+    <canvas id="previewCanvas" width="320" height="260"></canvas>
+    <div id="swatches" class="swatches"></div>
+    <label class="field"><span>Custom color</span><input id="customColor" type="color" value="#ff5d8f" /></label>
+    <button id="saveColorBtn" class="primary big">Save look</button>
+    <button id="customizeBack" class="ghost">Back</button>
+  </section>
+
+  <section id="settingsScreen" class="screen panel hidden">
+    <h2>Settings</h2>
+    <label class="field"><span>Touch control size</span><input id="touchSize" type="range" min="0.8" max="1.35" step="0.05" /></label>
+    <label class="field"><span>Joystick side</span><select id="joystickSide"><option value="left">Left</option><option value="right">Right</option></select></label>
+    <label class="field"><span>Camera sensitivity</span><input id="sensitivity" type="range" min="0.5" max="2" step="0.1" /></label>
+    <label class="field"><span>Quality</span><select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+    <label class="check"><input id="soundOn" type="checkbox" /> Sound</label>
+    <button id="settingsBack" class="primary big">Done</button>
+  </section>
+
+  <section id="lobbyScreen" class="screen panel hidden">
+    <h2>Party lobby</h2>
+    <p class="tiny">Room code</p>
+    <div id="lobbyCode">-----</div>
+    <p id="lobbyRoomName" class="tag"></p>
+    <ul id="lobbyPlayers"></ul>
+    <div class="twoCol hostOnly">
+      <label class="field"><span>Map</span><select id="lobbyMap"></select></label>
+      <label class="field"><span>Rounds</span><input id="lobbyRounds" type="number" min="1" max="10" value="5" inputmode="numeric" /></label>
+    </div>
+    <p id="lobbyHint" class="tiny"></p>
+    <button id="startBtn" class="primary big">Start match</button>
+    <button id="leaveLobbyBtn" class="ghost">Leave</button>
+  </section>
+
+  <div id="hud" class="hidden">
+    <div id="hudTop">
+      <div id="hudLeft">
+        <div id="hudRole">RUNNER</div>
+        <div><span id="hudTimer">2:30</span> · <span id="hudAlive">0 alive</span></div>
+        <div id="hudRound" class="tiny"></div>
+      </div>
+      <ul id="playerList"></ul>
+    </div>
+    <div id="feed"></div>
+    <div id="slideWrap"><span>SLIDE</span><div id="slideMeter"><i></i></div></div>
+    <div id="trapBar"></div>
+  </div>
+
+  <section id="roundScreen" class="screen panel hidden">
+    <h2 id="roundTitle">Runners win!</h2>
+    <p id="roundReason" class="tag"></p>
+    <div id="scoreBoard" class="scoreBoard"></div>
+    <p id="nextRoundHint" class="tiny"></p>
+    <button id="continueBtn" class="primary big hidden">Back to lobby</button>
+  </section>
+
+  <div id="touchControls">
+    <div id="lookZone"></div>
+    <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+    <div id="touchButtons">
+      <button id="sprintBtn" class="touchBtn small">SPRINT</button>
+      <button id="slideBtn" class="touchBtn">SLIDE</button>
+      <button id="jumpBtn" class="touchBtn">JUMP</button>
+    </div>
+  </div>
+
+  <div id="rotateCard" class="panel"><h2>Rotate your iPad</h2><p>Deathrun plays best in landscape.</p></div>
+  <div id="toast"></div>
+
+  <script type="module" src="./game.js"></script>
 </body>
 </html>
