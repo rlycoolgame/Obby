@@ -23,5 +23,5 @@ const game = createGameServer();
 wss.on('connection', (ws) => game.handleConnection(ws));
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Obby? More like... OH NO. running on http://0.0.0.0:${PORT}`);
+  console.log(`obby running on http://0.0.0.0:${PORT}`);
 });

@@ -95,7 +95,7 @@ async function run() {
     const res = await fetch(`http://127.0.0.1:${PORT}/`);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.match(html, /OBBY\?/);
+    assert.match(html, /<title>obby<\/title>/);
     console.log('✓ serves the game page');
 
     await soloTest();
