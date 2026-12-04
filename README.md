@@ -1,4 +1,4 @@
-# Obby? More like… OH NO.
+# obby
 
 A test-game obby for **1–4 players**. Solo mode for lone wolves, 2–4 player party rooms for friendship, betrayal, and Gary.
 

@@ -1,5 +1,5 @@
 {
-  "name": "obby-oh-no",
+  "name": "obby",
   "version": "1.0.0",
   "description": "A multiplayer obby with teamwork, ragdolls, and the power between life and death",
   "main": "server.js",
